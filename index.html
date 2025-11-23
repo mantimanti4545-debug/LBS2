@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LBS ↔ KG Dönüştürücü</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#111827;
+      --accent:#06b6d4;
+      --muted:#94a3b8;
+      --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box;font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+    body{
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:linear-gradient(180deg,#071126 0%, #0b1624 100%);
+      color:#e6eef6;
+      padding:24px;
+    }
+    .card{
+      width:100%;
+      max-width:560px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:14px;
+      padding:22px;
+      box-shadow: 0 8px 30px rgba(2,6,23,0.7);
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    h1{margin:0 0 8px;font-size:20px;letter-spacing:-0.2px}
+    p.lead{margin:0 0 18px;color:var(--muted);font-size:13px}
+    .row{display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    input[type="number"]{
+      appearance:none;
+      -moz-appearance:textfield;
+      width:100%;
+      padding:10px 12px;
+      background:var(--glass);
+      border:1px solid rgba(255,255,255,0.04);
+      border-radius:8px;
+      color:inherit;
+      font-size:15px;
+    }
+    .col{flex:1;min-width:140px}
+    .controls{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+    button{
+      background:linear-gradient(90deg,var(--accent), #0ea5a6);
+      border:none;
+      color:#042027;
+      padding:10px 14px;
+      border-radius:10px;
+      cursor:pointer;
+      font-weight:600;
+      min-width:120px;
+    }
+    button.ghost{
+      background:transparent;
+      border:1px solid rgba(255,255,255,0.06);
+      color:var(--muted);
+      min-width:80px;
+      font-weight:500;
+    }
+    .result{
+      margin-top:18px;
+      padding:14px;
+      border-radius:10px;
+      background:rgba(255,255,255,0.02);
+      border:1px solid rgba(255,255,255,0.03);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .result .left{font-size:14px;color:var(--muted)}
+    .result .right{font-weight:700;font-size:18px}
+    .small{font-size:12px;color:var(--muted)}
+    footer{margin-top:14px;color:var(--muted);font-size:12px;text-align:right}
+    @media (max-width:420px){
+      .controls{flex-direction:column}
+      .result{flex-direction:column;align-items:flex-start}
+      .result .right{text-align:left}
+    }
+  </style>
+</head>
+<body>
+  <main class="card" role="main" aria-labelledby="title">
+    <h1 id="title">LBS ↔ KG Dönüştürücü</h1>
+    <p class="lead">Pound (lbs) ile kilogram (kg) arasında hızlı dönüşüm. Sonuç otomatik güncellenir; aynı zamanda ters dönüşüm yapabilirsiniz.</p>
+
+    <div class="row">
+      <div class="col">
+        <label for="lbs">Ağırlık (lbs)</label>
+        <input id="lbs" type="number" inputmode="decimal" step="any" placeholder="Örn: 150" aria-label="lbs değerini girin">
+      </div>
+
+      <div class="col">
+        <label for="kg">Ağırlık (kg)</label>
+        <input id="kg" type="number" inputmode="decimal" step="any" placeholder="Örn: 68" aria-label="kg değerini girin">
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="convertLbs">LBS → KG</button>
+      <button id="convertKg" class="ghost">KG → LBS</button>
+      <button id="swap" class="ghost">Alanları Değiştir</button>
+      <button id="copy" class="ghost">Sonucu Kopyala</button>
+    </div>
+
+    <div class="result" aria-live="polite">
+      <div class="left small">Dönüşüm (1 lb = 0.45359237 kg)</div>
+      <div class="right" id="output">—</div>
+    </div>
+
+    <footer>Hassasiyet: sonucu 4 ondalık basamağa yuvarlar.</footer>
+  </main>
+
+  <script>
+    // Sabit
+    const LB_TO_KG = 0.45359237;
+
+    // Elementler
+    const lbsInput = document.getElementById('lbs');
+    const kgInput  = document.getElementById('kg');
+    const out      = document.getElementById('output');
+    const btnLbs   = document.getElementById('convertLbs');
+    const btnKg    = document.getElementById('convertKg');
+    const btnSwap  = document.getElementById('swap');
+    const btnCopy  = document.getElementById('copy');
+
+    // Yardımcı: sayıyı güvenli parse et
+    function parseNum(v){
+      if (v === '' || v === null || v === undefined) return NaN;
+      const n = Number(String(v).trim());
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    // Yuvarla (4 ondalık)
+    function round4(n){
+      return Math.round((n + Number.EPSILON) * 10000) / 10000;
+    }
+
+    // LBS -> KG
+    function lbsToKg(lbs){
+      // lb to kg exact: multiply by 0.45359237
+      return lbs * LB_TO_KG;
+    }
+    // KG -> LBS
+    function kgToLbs(kg){
+      return kg / LB_TO_KG;
+    }
+
+    // Görünüm güncelle
+    function setOutput(text){
+      out.textContent = text;
+    }
+
+    // Dönüştürme aksiyonları
+    function convertLbsAction(){
+      const lbs = parseNum(lbsInput.value);
+      if (!Number.isFinite(lbs)) { setOutput('Geçerli bir lbs değeri girin'); return; }
+      const kg = lbsToKg(lbs);
+      const kgR = round4(kg);
+      kgInput.value = kgR;
+      setOutput(`${lbs} lb = ${kgR} kg`);
+    }
+
+    function convertKgAction(){
+      const kg = parseNum(kgInput.value);
+      if (!Number.isFinite(kg)) { setOutput('Geçerli bir kg değeri girin'); return; }
+      const lbs = kgToLbs(kg);
+      const lbsR = round4(lbs);
+      lbsInput.value = lbsR;
+      setOutput(`${kg} kg = ${lbsR} lb`);
+    }
+
+    // Olay bağlama
+    btnLbs.addEventListener('click', convertLbsAction);
+    btnKg.addEventListener('click', convertKgAction);
+
+    // Otomatik dönüştür: kullanıcı yazarken
+    let typingTimer;
+    function onLbsInput(){
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => {
+        const v = parseNum(lbsInput.value);
+        if (!Number.isFinite(v)) { setOutput('—'); kgInput.value = ''; return; }
+        const kg = round4(lbsToKg(v));
+        kgInput.value = kg;
+        setOutput(`${v} lb = ${kg} kg`);
+      }, 250);
+    }
+    function onKgInput(){
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => {
+        const v = parseNum(kgInput.value);
+        if (!Number.isFinite(v)) { setOutput('—'); lbsInput.value = ''; return; }
+        const lbs = round4(kgToLbs(v));
+        lbsInput.value = lbs;
+        setOutput(`${v} kg = ${lbs} lb`);
+      }, 250);
+    }
+
+    lbsInput.addEventListener('input', onLbsInput);
+    kgInput.addEventListener('input', onKgInput);
+
+    // Swap alanları
+    btnSwap.addEventListener('click', () => {
+      const a = lbsInput.value;
+      const b = kgInput.value;
+      lbsInput.value = b;
+      kgInput.value = a;
+      // otomatik hesap yap
+      if (parseNum(lbsInput.value)) onLbsInput();
+      else if (parseNum(kgInput.value)) onKgInput();
+      else setOutput('—');
+    });
+
+    // Kopyala: output'u clipboard'a kopyala
+    btnCopy.addEventListener('click', async () => {
+      const text = out.textContent;
+      if (!text || text === '—') {
+        setOutput('Kopyalanacak geçerli sonuç yok');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        setOutput('Kopyalandı: ' + text);
+      } catch (e) {
+        // fallback
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); setOutput('Kopyalandı: ' + text); }
+        catch (err) { setOutput('Kopyalama başarısız'); }
+        ta.remove();
+      }
+    });
+
+    // Klavye: Enter ile dönüştür
+    [lbsInput, kgInput].forEach(el=>{
+      el.addEventListener('keydown', (ev)=>{
+        if (ev.key === 'Enter') {
+          if (el === lbsInput) convertLbsAction();
+          else convertKgAction();
+        }
+      });
+    });
+
+    // Başlangıçta placeholder
+    setOutput('Hazır — değer girin');
+  </script>
+</body>
+</html>
